@@ -1,0 +1,414 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_InsureIT_Disability_Claims" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.20.0" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.20.0">
+  <bpmn:message id="Message_ClaimSubmitted" name="DisabilityClaimSubmitted" />
+  <bpmn:message id="Message_SignedAuthorization" name="SignedAuthorizationReceived" />
+  <bpmn:message id="Message_MedicalReport" name="MedicalReportReceived" />
+  <bpmn:dataStore id="DataStore_InsuranceIS" name="Hệ thống thông tin bảo hiểm" />
+  <bpmn:collaboration id="Collaboration_InsureIT_Claims">
+    <bpmn:participant id="Participant_Customer" name="Khách hàng (Customer)" />
+    <bpmn:participant id="Participant_InsureIT" name="Công ty bảo hiểm InsureIT — Xử lý yêu cầu bảo hiểm tàn tật (As-Is)" processRef="Process_InsureIT_Disability_Claims" />
+    <bpmn:participant id="Participant_HealthProvider" name="Nhà cung cấp dịch vụ y tế (Bệnh viện / Phòng khám)" />
+    <bpmn:messageFlow id="MF_ClaimSubmission" name="Yêu cầu bồi thường&#10;(2000 ca/năm)" sourceRef="Participant_Customer" targetRef="Start_ClaimReceived" />
+    <bpmn:messageFlow id="MF_ShortTermNotify" name="Thông báo kết quả&#10;(Email / Bưu điện)" sourceRef="Task_ShortTermAssess" targetRef="Participant_Customer" />
+    <bpmn:messageFlow id="MF_RequestAuth" name="Yêu cầu ký ủy quyền&#10;(ĐT / Email)" sourceRef="Task_RequestAuth" targetRef="Participant_Customer" />
+    <bpmn:messageFlow id="MF_SignedAuth" name="Biểu mẫu ủy quyền đã ký" sourceRef="Participant_Customer" targetRef="Catch_AuthReceived" />
+    <bpmn:messageFlow id="MF_LongTermNotify" name="Thư phản hồi quyền lợi &#38; điều kiện&#10;(Email &#38; Bưu điện)" sourceRef="Task_RecordNotifyLong" targetRef="Participant_Customer" />
+    <bpmn:messageFlow id="MF_SendMedRequest" name="Yêu cầu báo cáo y tế + Thư ủy quyền&#10;(Bưu điện)" sourceRef="Task_SendMedReq" targetRef="Participant_HealthProvider" />
+    <bpmn:messageFlow id="MF_ReturnMedReport" name="Báo cáo y tế&#10;(Bưu điện / Email — TB 15 ngày)" sourceRef="Participant_HealthProvider" targetRef="Catch_MedReportReceived" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_InsureIT_Disability_Claims" name="InsureIT: Quy trình xử lý yêu cầu bảo hiểm tàn tật" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_InsureIT">
+      <bpmn:lane id="Lane_JuniorHandler" name="Nhân viên bồi thường cấp dưới (Junior Claims Handler)">
+        <bpmn:flowNodeRef>Start_ClaimReceived</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_BasicCheck</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RequestAuth</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_AuthReceived</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_SendMedReq</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_MedReportReceived</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_SeniorHandler" name="Nhân viên bồi thường cấp cao (Senior Claims Handler)">
+        <bpmn:flowNodeRef>Task_ShortTermAssess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_LongTermAssess</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RecordNotifyLong</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_MergeType</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_Entitlement</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_NoEntitlement</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>GW_ClaimType</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_FinanceOfficer" name="Nhân viên tài chính (Finance Officer)">
+        <bpmn:flowNodeRef>Timer_DailyBatch</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ProcessPayment</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_EntitlementPaid</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_ClaimReceived" name="Nhận yêu cầu bồi thường">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDef_Start" messageRef="Message_ClaimSubmitted" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_BasicCheck" name="Nhập chi tiết yêu cầu &#38; kiểm tra cơ bản&#10;(PT = 10 phút)">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOut_BasicCheck">
+        <bpmn:targetRef>DataStoreRef_IS_Left</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_ShortTermAssess" name="Đánh giá quyền lợi, đăng ký HT &#38; thông báo KH&#10;(PT = 20 phút | CT TB = 3 ngày)">
+      <bpmn:incoming>Flow_ShortTerm</bpmn:incoming>
+      <bpmn:outgoing>Flow_ShortToMerge</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOut_ShortTerm">
+        <bpmn:targetRef>DataStoreRef_IS_Left</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_RequestAuth" name="Liên hệ KH xin biểu mẫu ủy quyền đã ký&#10;(PT = 10 phút)">
+      <bpmn:incoming>Flow_LongTerm</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:intermediateCatchEvent id="Catch_AuthReceived" name="Nhận biểu mẫu ủy quyền đã ký">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDef_Auth" messageRef="Message_SignedAuthorization" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Task_SendMedReq" name="Gửi yêu cầu báo cáo y tế &#38; thư ủy quyền qua bưu điện&#10;(PT = 10 phút)">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:intermediateCatchEvent id="Catch_MedReportReceived" name="Nhận báo cáo y tế&#10;(WT TB 15 ngày, tối đa 30 ngày)">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDef_MedReport" messageRef="Message_MedicalReport" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Task_LongTermAssess" name="Đánh giá chuyên sâu quyền lợi dài hạn&#10;(PT = 60 phút)">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_RecordNotifyLong" name="Ghi quyền lợi lên HT &#38; gửi thư phản hồi KH&#10;(CT TB = 20 ngày)">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_LongToMerge</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataOut_LongTerm">
+        <bpmn:targetRef>DataStoreRef_IS_Right</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GW_MergeType">
+      <bpmn:incoming>Flow_ShortToMerge</bpmn:incoming>
+      <bpmn:incoming>Flow_LongToMerge</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEntitlement</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="GW_Entitlement" name="Phát sinh quyền lợi?">
+      <bpmn:incoming>Flow_ToEntitlement</bpmn:incoming>
+      <bpmn:outgoing>Flow_NoEntitlement</bpmn:outgoing>
+      <bpmn:outgoing>Flow_HasEntitlement</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_NoEntitlement" name="Kết thúc — Không hưởng quyền lợi">
+      <bpmn:incoming>Flow_NoEntitlement</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="Timer_DailyBatch" name="Chờ đợt xử lý theo lô&#10;(1 lần / ngày làm việc)">
+      <bpmn:incoming>Flow_HasEntitlement</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDef_DailyBatch" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="Task_ProcessPayment" name="Kích hoạt thanh toán đầu tiên &#38; lên lịch hàng tháng&#10;(PT = 20 phút)">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_EntitlementPaid" name="Đã thanh toán &#38; lên lịch quyền lợi">
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataStoreReference id="DataStoreRef_IS_Left" name="Hệ thống thông tin bảo hiểm" dataStoreRef="DataStore_InsuranceIS" />
+    <bpmn:dataStoreReference id="DataStoreRef_IS_Right" name="Hệ thống thông tin bảo hiểm" dataStoreRef="DataStore_InsuranceIS" />
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_ClaimReceived" targetRef="Task_BasicCheck" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_BasicCheck" targetRef="GW_ClaimType" />
+    <bpmn:sequenceFlow id="Flow_ShortTerm" name="Ngắn hạn (20%)" sourceRef="GW_ClaimType" targetRef="Task_ShortTermAssess" />
+    <bpmn:sequenceFlow id="Flow_LongTerm" name="Dài hạn &#62; 3 tháng (80%)" sourceRef="GW_ClaimType" targetRef="Task_RequestAuth" />
+    <bpmn:sequenceFlow id="Flow_ShortToMerge" sourceRef="Task_ShortTermAssess" targetRef="GW_MergeType" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_RequestAuth" targetRef="Catch_AuthReceived" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Catch_AuthReceived" targetRef="Task_SendMedReq" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_SendMedReq" targetRef="Catch_MedReportReceived" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Catch_MedReportReceived" targetRef="Task_LongTermAssess" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_LongTermAssess" targetRef="Task_RecordNotifyLong" />
+    <bpmn:sequenceFlow id="Flow_LongToMerge" sourceRef="Task_RecordNotifyLong" targetRef="GW_MergeType" />
+    <bpmn:sequenceFlow id="Flow_ToEntitlement" sourceRef="GW_MergeType" targetRef="GW_Entitlement" />
+    <bpmn:sequenceFlow id="Flow_NoEntitlement" name="Không (20%)" sourceRef="GW_Entitlement" targetRef="End_NoEntitlement" />
+    <bpmn:sequenceFlow id="Flow_HasEntitlement" name="Có quyền lợi (80%)" sourceRef="GW_Entitlement" targetRef="Timer_DailyBatch" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Timer_DailyBatch" targetRef="Task_ProcessPayment" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_ProcessPayment" targetRef="End_EntitlementPaid" />
+    <bpmn:exclusiveGateway id="GW_ClaimType" name="Loại thương tật?">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_ShortTerm</bpmn:outgoing>
+      <bpmn:outgoing>Flow_LongTerm</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:textAnnotation id="Annotation_BasicCheck">
+      <bpmn:text>Thực tế 2% bị từ chối ở bước kiểm tra cơ bản; đề bài giả định bỏ qua (0%).</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_BasicCheck" sourceRef="Task_BasicCheck" targetRef="Annotation_BasicCheck" />
+    <bpmn:textAnnotation id="Annotation_Metrics">
+      <bpmn:text>Chỉ số định lượng (InsureIT):
+• Lưu lượng: 2000 claims/năm (20% ngắn hạn, 80% dài hạn)
+• Average CT = 0.2×3 + 0.8×20 = 16.6 ngày làm việc
+• Theoretical CT = 10 + 0.2×20 + 0.8×(10+10+60) + 0.8×20 = 94 phút
+• CTE ≈ 94 / (16.6 × 480) ≈ 1.18%</bpmn:text>
+    </bpmn:textAnnotation>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_InsureIT_Claims">
+    <bpmndi:BPMNPlane id="BPMNPlane_InsureIT_Claims" bpmnElement="Collaboration_InsureIT_Claims">
+      <bpmndi:BPMNShape id="Participant_Customer_di" bpmnElement="Participant_Customer" isHorizontal="true">
+        <dc:Bounds x="160" y="50" width="2180" height="65" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_InsureIT_di" bpmnElement="Participant_InsureIT" isHorizontal="true">
+        <dc:Bounds x="160" y="185" width="2180" height="615" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_FinanceOfficer_di" bpmnElement="Lane_FinanceOfficer" isHorizontal="true">
+        <dc:Bounds x="190" y="620" width="2150" height="180" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_SeniorHandler_di" bpmnElement="Lane_SeniorHandler" isHorizontal="true">
+        <dc:Bounds x="190" y="390" width="2150" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_JuniorHandler_di" bpmnElement="Lane_JuniorHandler" isHorizontal="true">
+        <dc:Bounds x="190" y="185" width="2150" height="205" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_ClaimReceived_di" bpmnElement="Start_ClaimReceived">
+        <dc:Bounds x="242" y="267" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="217" y="310" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_BasicCheck_di" bpmnElement="Task_BasicCheck">
+        <dc:Bounds x="330" y="245" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ShortTermAssess_di" bpmnElement="Task_ShortTermAssess">
+        <dc:Bounds x="600" y="520" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RequestAuth_di" bpmnElement="Task_RequestAuth">
+        <dc:Bounds x="770" y="245" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_AuthReceived_di" bpmnElement="Catch_AuthReceived">
+        <dc:Bounds x="962" y="267" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="937" y="310" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendMedReq_di" bpmnElement="Task_SendMedReq">
+        <dc:Bounds x="1050" y="245" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_MedReportReceived_di" bpmnElement="Catch_MedReportReceived">
+        <dc:Bounds x="1252" y="267" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1285" y="210" width="108" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_LongTermAssess_di" bpmnElement="Task_LongTermAssess">
+        <dc:Bounds x="1340" y="410" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_RecordNotifyLong_di" bpmnElement="Task_RecordNotifyLong">
+        <dc:Bounds x="1530" y="410" width="150" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_MergeType_di" bpmnElement="GW_MergeType" isMarkerVisible="true">
+        <dc:Bounds x="1735" y="425" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Entitlement_di" bpmnElement="GW_Entitlement" isMarkerVisible="true">
+        <dc:Bounds x="1845" y="425" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1830" y="395" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_NoEntitlement_di" bpmnElement="End_NoEntitlement">
+        <dc:Bounds x="1982" y="432" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1956" y="475" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Timer_DailyBatch_di" bpmnElement="Timer_DailyBatch">
+        <dc:Bounds x="1932" y="692" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1905" y="735" width="90" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ProcessPayment_di" bpmnElement="Task_ProcessPayment">
+        <dc:Bounds x="2030" y="670" width="160" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_EntitlementPaid_di" bpmnElement="End_EntitlementPaid">
+        <dc:Bounds x="2252" y="692" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2227" y="735" width="86" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataStoreRef_IS_Left_di" bpmnElement="DataStoreRef_IS_Left">
+        <dc:Bounds x="375" y="535" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="357" y="592" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataStoreRef_IS_Right_di" bpmnElement="DataStoreRef_IS_Right">
+        <dc:Bounds x="1450" y="260" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1432" y="226" width="87" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_ClaimType_di" bpmnElement="GW_ClaimType" isMarkerVisible="true">
+        <dc:Bounds x="515" y="425" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="429" y="443" width="82" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Annotation_BasicCheck_di" bpmnElement="Annotation_BasicCheck">
+        <dc:Bounds x="490" y="198" width="160" height="48" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Annotation_Metrics_di" bpmnElement="Annotation_Metrics">
+        <dc:Bounds x="230" y="655" width="442.3114984846835" height="86" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="278" y="285" />
+        <di:waypoint x="330" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="470" y="285" />
+        <di:waypoint x="540" y="285" />
+        <di:waypoint x="540" y="425" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ShortTerm_di" bpmnElement="Flow_ShortTerm">
+        <di:waypoint x="540" y="475" />
+        <di:waypoint x="540" y="560" />
+        <di:waypoint x="600" y="560" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="539" y="538" width="81" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_LongTerm_di" bpmnElement="Flow_LongTerm">
+        <di:waypoint x="565" y="450" />
+        <di:waypoint x="600" y="450" />
+        <di:waypoint x="600" y="285" />
+        <di:waypoint x="770" y="285" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="618" y="263" width="120" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ShortToMerge_di" bpmnElement="Flow_ShortToMerge">
+        <di:waypoint x="760" y="560" />
+        <di:waypoint x="1760" y="560" />
+        <di:waypoint x="1760" y="475" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="910" y="285" />
+        <di:waypoint x="962" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="998" y="285" />
+        <di:waypoint x="1050" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="1200" y="285" />
+        <di:waypoint x="1252" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="1288" y="285" />
+        <di:waypoint x="1314" y="285" />
+        <di:waypoint x="1314" y="450" />
+        <di:waypoint x="1340" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1480" y="450" />
+        <di:waypoint x="1530" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_LongToMerge_di" bpmnElement="Flow_LongToMerge">
+        <di:waypoint x="1680" y="450" />
+        <di:waypoint x="1735" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToEntitlement_di" bpmnElement="Flow_ToEntitlement">
+        <di:waypoint x="1785" y="450" />
+        <di:waypoint x="1845" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NoEntitlement_di" bpmnElement="Flow_NoEntitlement">
+        <di:waypoint x="1895" y="450" />
+        <di:waypoint x="1982" y="450" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1905" y="432" width="66" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HasEntitlement_di" bpmnElement="Flow_HasEntitlement">
+        <di:waypoint x="1870" y="475" />
+        <di:waypoint x="1870" y="710" />
+        <di:waypoint x="1932" y="710" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1775" y="655" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1968" y="710" />
+        <di:waypoint x="2030" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="2190" y="710" />
+        <di:waypoint x="2252" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_BasicCheck_di" bpmnElement="Assoc_BasicCheck">
+        <di:waypoint x="450" y="245" />
+        <di:waypoint x="490" y="222" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Participant_HealthProvider_di" bpmnElement="Participant_HealthProvider" isHorizontal="true">
+        <dc:Bounds x="1020" y="870" width="360" height="65" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DataOut_BasicCheck_di" bpmnElement="DataOut_BasicCheck">
+        <di:waypoint x="400" y="325" />
+        <di:waypoint x="400" y="535" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataOut_ShortTerm_di" bpmnElement="DataOut_ShortTerm">
+        <di:waypoint x="600" y="575" />
+        <di:waypoint x="425" y="575" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataOut_LongTerm_di" bpmnElement="DataOut_LongTerm">
+        <di:waypoint x="1560" y="410" />
+        <di:waypoint x="1560" y="285" />
+        <di:waypoint x="1500" y="285" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_ClaimSubmission_di" bpmnElement="MF_ClaimSubmission">
+        <di:waypoint x="260" y="115" />
+        <di:waypoint x="260" y="267" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="268" y="135" width="98" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_ShortTermNotify_di" bpmnElement="MF_ShortTermNotify">
+        <di:waypoint x="680" y="520" />
+        <di:waypoint x="680" y="115" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="686" y="135" width="94" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_RequestAuth_di" bpmnElement="MF_RequestAuth">
+        <di:waypoint x="840" y="245" />
+        <di:waypoint x="840" y="115" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="846" y="135" width="96" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_SignedAuth_di" bpmnElement="MF_SignedAuth">
+        <di:waypoint x="980" y="115" />
+        <di:waypoint x="980" y="267" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="986" y="135" width="102" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_LongTermNotify_di" bpmnElement="MF_LongTermNotify">
+        <di:waypoint x="1605" y="410" />
+        <di:waypoint x="1605" y="115" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1613" y="132" width="128" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_SendMedRequest_di" bpmnElement="MF_SendMedRequest">
+        <di:waypoint x="1125" y="325" />
+        <di:waypoint x="1125" y="870" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="995" y="815" width="124" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_ReturnMedReport_di" bpmnElement="MF_ReturnMedReport">
+        <di:waypoint x="1270" y="870" />
+        <di:waypoint x="1270" y="303" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1278" y="815" width="126" height="40" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BPM Study — Ôn Lý Thuyết &amp; Bài Tập</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-tag">BPM</span>
+        <span class="brand-title">Ôn Tập &amp; Luyện Đề</span>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="theory" data-ctx="intro">1. Lý thuyết</button>
+        <button class="tab-btn" data-tab="formulas" data-ctx="quant">2. Công thức &amp; Tính toán</button>
+        <button class="tab-btn" data-tab="quiz" data-ctx="model">3. Làm Quiz (29)</button>
+        <button class="tab-btn" data-tab="flashcards" data-ctx="qual">4. Flashcards (55)</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="global-progress" class="badge-raw">0/29 Quiz đúng</span>
+        <button id="theme-toggle" class="btn-raw" title="Đổi giao diện Sáng/Tối">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: THEORY -->
+    <section id="tab-theory" class="tab-panel active">
+      <div class="theory-layout">
+        <aside class="sidebar">
+          <div class="sidebar-head">
+            <span class="label-mono">DANH MỤC BÀI HỌC</span>
+            <span id="theory-done-count" class="mono-stat">0/13</span>
+          </div>
+          <input id="theory-search" class="input-raw" type="text" placeholder="Tìm nhanh từ khóa..." />
+          <div id="theory-nav" class="sidebar-list"></div>
+        </aside>
+
+        <article id="theory-card" class="content-box" data-ctx="cheat">
+          <div class="content-header">
+            <div class="content-title-wrap">
+              <span id="theory-phase-badge" class="ctx-badge">CHEATSHEET • 10 BẪY THI</span>
+              <h1 id="theory-title">Chọn bài giảng để ôn tập</h1>
+            </div>
+            <button id="theory-mark-btn" class="btn-raw">Đánh dấu đã ôn</button>
+          </div>
+          <div id="theory-body" class="md-body"></div>
+          <div class="content-footer">
+            <button id="theory-prev-btn" class="btn-raw">← Bài trước</button>
+            <button id="theory-next-btn" class="btn-raw btn-ctx">Bài tiếp →</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 2: FORMULAS & QUANTITATIVE -->
+    <section id="tab-formulas" class="tab-panel">
+      <div class="calc-grid">
+        <div class="box-raw" data-ctx="quant">
+          <div class="box-head"><span class="ctx-badge">CALC 01</span> Rework Loop (Flow Analysis)</div>
+          <div class="calc-row">
+            <label>Thời gian T <input id="c-loop-t" class="input-raw" type="number" step="any" value="1" /></label>
+            <label>Tỷ lệ lặp r (%) <input id="c-loop-r" class="input-raw" type="number" step="any" value="20" /></label>
+          </div>
+          <div id="c-loop-out" class="calc-out mono-stat">CT = T / (1 - r) = 1.25</div>
+        </div>
+
+        <div class="box-raw" data-ctx="auto">
+          <div class="box-head"><span class="ctx-badge">CALC 02</span> Little's Law (WIP = λ · CT)</div>
+          <div class="calc-row">
+            <label>Arrival rate λ <input id="c-lit-lam" class="input-raw" type="number" step="any" value="150" /></label>
+            <label>WIP (L) <input id="c-lit-wip" class="input-raw" type="number" step="any" value="90" /></label>
+          </div>
+          <div id="c-lit-out" class="calc-out mono-stat">CT (W) = L / λ = 0.600</div>
+        </div>
+
+        <div class="box-raw" data-ctx="model">
+          <div class="box-head"><span class="ctx-badge">CALC 03</span> Hàng đợi M/M/1</div>
+          <div class="calc-row">
+            <label>λ (đến/h) <input id="c-mm1-lam" class="input-raw" type="number" step="any" value="2" /></label>
+            <label>μ (phục vụ/h) <input id="c-mm1-mu" class="input-raw" type="number" step="any" value="3" /></label>
+          </div>
+          <div id="c-mm1-out" class="calc-out mono-stat">ρ=66.7% | L=2.00 | Lq=1.33 | W=1.00h | Wq=40.0m</div>
+        </div>
+      </div>
+
+      <article class="content-box" data-ctx="quant" style="margin-top: 16px;">
+        <div id="formulas-body" class="md-body"></div>
+      </article>
+    </section>
+
+    <!-- TAB 3: QUIZ -->
+    <section id="tab-quiz" class="tab-panel">
+      <div class="toolbar quiz-toolbar">
+        <div class="toolbar-stack">
+          <div id="quiz-filter-bar" class="filter-bar"></div>
+          <div id="quiz-status-bar" class="filter-bar"></div>
+        </div>
+        <div class="toolbar-group">
+          <span id="quiz-score" class="badge-raw">Đúng: 0 | Sai: 0 | Tổng: 29</span>
+          <button id="quiz-reset-btn" class="btn-raw btn-err">Làm lại tất cả</button>
+        </div>
+      </div>
+
+      <div id="quiz-list" class="quiz-list"></div>
+    </section>
+
+    <!-- TAB 4: FLASHCARDS -->
+    <section id="tab-flashcards" class="tab-panel">
+      <div class="toolbar">
+        <div id="fc-filter-bar" class="filter-bar"></div>
+        <div class="toolbar-group">
+          <button id="fc-shuffle" class="btn-raw">Xáo trộn</button>
+          <span id="fc-counter" class="badge-raw">1 / 55</span>
+        </div>
+      </div>
+
+      <div class="fc-stage">
+        <div id="fc-card" class="fc-card" data-ctx="intro" tabindex="0">
+          <div class="fc-meta">
+            <span id="fc-id" class="ctx-badge">FC01</span>
+            <span id="fc-lec" class="ctx-badge">L1</span>
+            <span id="fc-cat" class="mono-stat">Core Concept</span>
+          </div>
+          <div id="fc-front" class="fc-face"></div>
+          <div id="fc-back" class="fc-face hidden"></div>
+          <div class="fc-hint">Nhấn vào thẻ hoặc phím Space để lật • Phím ← / → để chuyển thẻ</div>
+        </div>
+      </div>
+
+      <div class="fc-controls">
+        <button id="fc-prev" class="btn-raw">← Trước</button>
+        <button id="fc-again" class="btn-raw btn-warn">Cần ôn lại</button>
+        <button id="fc-know" class="btn-raw btn-ok">Đã nhớ</button>
+        <button id="fc-next" class="btn-raw">Sau →</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
